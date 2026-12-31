@@ -1,0 +1,40 @@
+{
+  "defaultLang": "ar",
+  "nameAr": "عبدالله نبيل الداعور",
+  "nameEn": "Abdullah N. Eldaour",
+  "titleAr": "مدير خدمات التدقيق والجودة",
+  "titleEn": "Director of Audit Services & Quality",
+  "companyAr": "ايه جي أوديتور - محاسبون ومراجعون قانونيون",
+  "companyEn": "AG auditor - Certified Public Accountants",
+  "phone": "+966 50 011 9781",
+  "email": "abdullah.nabil@aogcpa.com",
+  "website": "www.aogcpa.com",
+  "addressAr": "الرياض | جدة | الخبر",
+  "addressEn": "Riyadh | Jeddah | Al Khobar",
+  "statusAr": "محاسبون ومراجعون قانونيون",
+  "statusEn": "Certified Public Accountants",
+  "phoneLabelAr": "رقم الجوال والواتساب",
+  "phoneLabelEn": "Mobile & WhatsApp",
+  "emailLabelAr": "البريد الإلكتروني",
+  "emailLabelEn": "Email Address",
+  "websiteLabelAr": "الموقع الإلكتروني الرسمي",
+  "websiteLabelEn": "Official Website",
+  "addressLabelAr": "الفروع",
+  "addressLabelEn": "Branches",
+  "servicesAr": [
+    "المراجعة",
+    "المحاسبة",
+    "الزكاة والضرائب",
+    "الاستشارات"
+  ],
+  "servicesEn": [
+    "Audit",
+    "Accounting",
+    "Zakat & Tax",
+    "Advisory"
+  ],
+  "vcardBtnAr": "حفظ جهة الاتصال (vCard)",
+  "vcardBtnEn": "Save Contact (vCard)",
+  "footerAr": "AG auditor © 2026",
+  "footerEn": "AG auditor © 2026"
+}
