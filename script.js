@@ -3,7 +3,10 @@ let currentLang = 'ar';
 let isSwitchingLang = false;
 
 const DATA_CACHE_KEY = 'ag_auditor_data_cache_v1';
-const QR_CACHE_KEY = 'ag_auditor_qr_cache_v1';
+const QR_CACHE_KEY = 'ag_auditor_qr_cache_v2';
+let currentQrUrl = '';
+let currentQrDataUrl = '';
+let isGeneratingQr = false;
 
 const uiStrings = {
     ar: {
@@ -13,6 +16,9 @@ const uiStrings = {
         website: 'الموقع',
         qrTitle: 'امسح الرمز للتواصل',
         qrDesc: 'امسح بواسطة الكاميرا للحصول على بيانات الاتصال فوراً',
+        qrDownload: 'تحميل الــ QR',
+        qrDownloaded: 'تم تحميل رمز QR',
+        qrDownloadFailed: 'تعذر تحميل رمز QR',
         qrClose: 'إغلاق',
         copiedPhone: 'تم نسخ رقم الجوال',
         copiedEmail: 'تم نسخ البريد الإلكتروني',
@@ -29,6 +35,9 @@ const uiStrings = {
         website: 'Website',
         qrTitle: 'Scan to Connect',
         qrDesc: 'Scan with your camera for instant contact details',
+        qrDownload: 'Download QR',
+        qrDownloaded: 'QR code downloaded',
+        qrDownloadFailed: 'Could not download QR code',
         qrClose: 'Close',
         copiedPhone: 'Mobile number copied',
         copiedEmail: 'Email address copied',
@@ -122,6 +131,7 @@ function applyLanguage(lang) {
 
     setText('qr-title', strings.qrTitle);
     setText('qr-desc', strings.qrDesc);
+    setText('qr-download-text', strings.qrDownload);
     setText('qr-close-btn', strings.qrClose);
 
     const services = isEn ? (cardData.servicesEn || []) : (cardData.servicesAr || []);
@@ -379,74 +389,217 @@ function legacyCopyText(text, toastMsg, iconClass = 'fa-check') {
     }
 }
 
-// QR Code Modal (يعتمد على QRCode.js مع كاش للرابط الحالي ولوجو في المنتصف)
+// QR Code Modal (يُولّد بدقة عالية مع اللوجو من أول مرة، بدون وميض لرمز بدون لوجو)
+function drawRoundedRect(ctx, x, y, width, height, radius) {
+    ctx.beginPath();
+    ctx.moveTo(x + radius, y);
+    ctx.lineTo(x + width - radius, y);
+    ctx.quadraticCurveTo(x + width, y, x + width, y + radius);
+    ctx.lineTo(x + width, y + height - radius);
+    ctx.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+    ctx.lineTo(x + radius, y + height);
+    ctx.quadraticCurveTo(x, y + height, x, y + height - radius);
+    ctx.lineTo(x, y + radius);
+    ctx.quadraticCurveTo(x, y, x + radius, y);
+    ctx.closePath();
+}
+
+function getCachedQr(targetUrl) {
+    if (currentQrUrl === targetUrl && currentQrDataUrl) {
+        return currentQrDataUrl;
+    }
+    try {
+        const cached = localStorage.getItem(QR_CACHE_KEY);
+        if (cached) {
+            const parsed = JSON.parse(cached);
+            if (parsed.url === targetUrl && parsed.dataUrl) {
+                currentQrUrl = targetUrl;
+                currentQrDataUrl = parsed.dataUrl;
+                return parsed.dataUrl;
+            }
+        }
+    } catch (_) { }
+    return null;
+}
+
+function loadLogoImage(onDone) {
+    const existingLogo = document.getElementById('logo');
+    if (existingLogo && existingLogo.complete && existingLogo.naturalWidth > 0) {
+        onDone(existingLogo);
+        return;
+    }
+    const logo = new Image();
+    logo.onload = () => onDone(logo);
+    logo.onerror = () => onDone(null);
+    logo.src = 'logo.png';
+}
+
+function generateHighResQR(targetUrl, onComplete) {
+    if (typeof QRCode === 'undefined') {
+        onComplete(null, null);
+        return;
+    }
+
+    const finalSize = 800;
+    const padding = 40;
+    const qrSize = finalSize - padding * 2;
+
+    // توليد الـ QR داخل عنصر مخفي حتى لا يظهر بدون اللوجو في المرة الأولى
+    const offscreen = document.createElement('div');
+    offscreen.style.position = 'fixed';
+    offscreen.style.left = '-9999px';
+    offscreen.style.top = '-9999px';
+    offscreen.style.visibility = 'hidden';
+    document.body.appendChild(offscreen);
+
+    let sourceCanvas = null;
+    try {
+        new QRCode(offscreen, {
+            text: targetUrl,
+            width: qrSize,
+            height: qrSize,
+            colorDark: '#0f1218',
+            colorLight: '#ffffff',
+            correctLevel: QRCode.CorrectLevel.H
+        });
+        sourceCanvas = offscreen.querySelector('canvas');
+    } catch (err) {
+        console.error('QRCode.js error:', err);
+    }
+
+    if (!sourceCanvas) {
+        document.body.removeChild(offscreen);
+        onComplete(null, null);
+        return;
+    }
+
+    const finalCanvas = document.createElement('canvas');
+    finalCanvas.width = finalSize;
+    finalCanvas.height = finalSize;
+    const ctx = finalCanvas.getContext('2d');
+
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, finalSize, finalSize);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(sourceCanvas, padding, padding, qrSize, qrSize);
+
+    document.body.removeChild(offscreen);
+
+    loadLogoImage((logo) => {
+        if (logo && logo.naturalWidth > 0 && logo.naturalHeight > 0) {
+            const maxLogoSize = qrSize * 0.22;
+            const scale = Math.min(maxLogoSize / logo.naturalWidth, maxLogoSize / logo.naturalHeight);
+            const drawW = logo.naturalWidth * scale;
+            const drawH = logo.naturalHeight * scale;
+            const x = (finalSize - drawW) / 2;
+            const y = (finalSize - drawH) / 2;
+            const bgPad = 14;
+            const bgSize = Math.max(drawW, drawH) + bgPad * 2;
+            const bgX = (finalSize - bgSize) / 2;
+            const bgY = (finalSize - bgSize) / 2;
+
+            ctx.fillStyle = '#ffffff';
+            drawRoundedRect(ctx, bgX, bgY, bgSize, bgSize, 22);
+            ctx.fill();
+
+            ctx.strokeStyle = 'rgba(15, 18, 24, 0.08)';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
+            ctx.drawImage(logo, x, y, drawW, drawH);
+        }
+
+        let dataUrl = null;
+        try {
+            dataUrl = finalCanvas.toDataURL('image/png');
+            currentQrUrl = targetUrl;
+            currentQrDataUrl = dataUrl;
+            localStorage.setItem(QR_CACHE_KEY, JSON.stringify({
+                url: targetUrl,
+                dataUrl
+            }));
+        } catch (_) {
+            // قد يحدث SecurityError عند فتح الصفحة عبر file://
+            dataUrl = null;
+        }
+
+        onComplete(dataUrl, finalCanvas);
+    });
+}
+
+function renderQrResult(qrContainer, targetUrl, dataUrl, canvas) {
+    qrContainer.innerHTML = '';
+    if (dataUrl) {
+        const img = document.createElement('img');
+        img.src = dataUrl;
+        img.alt = 'QR Code';
+        qrContainer.appendChild(img);
+    } else if (canvas) {
+        qrContainer.appendChild(canvas);
+    } else {
+        const fallbackImg = document.createElement('img');
+        fallbackImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=800x800&ecc=H&data=${encodeURIComponent(targetUrl)}`;
+        fallbackImg.alt = 'QR Code';
+        qrContainer.appendChild(fallbackImg);
+    }
+}
+
 window.openQRModal = function () {
     const modal = document.getElementById('qr-modal');
     const qrContainer = document.getElementById('qr-container');
     if (!modal || !qrContainer) return;
 
     const targetUrl = window.location.href;
+    modal.classList.add('active');
 
-    // 1. فحص الكاش أولاً
-    try {
-        const cached = localStorage.getItem(QR_CACHE_KEY);
-        if (cached) {
-            const parsed = JSON.parse(cached);
-            if (parsed.url === targetUrl && parsed.dataUrl) {
-                qrContainer.innerHTML = `<img src="${parsed.dataUrl}" alt="QR Code" style="width:160px;height:160px;display:block;">`;
-                modal.classList.add('active');
-                return;
-            }
-        }
-    } catch (_) { }
-
-    // 2. توليد الـ QR محلياً باستخدام QRCode.js
-    qrContainer.innerHTML = '';
-
-    if (typeof QRCode !== 'undefined') {
-        try {
-            new QRCode(qrContainer, {
-                text: targetUrl,
-                width: 160,
-                height: 160,
-                colorDark: '#0f1218',
-                colorLight: '#ffffff',
-                correctLevel: QRCode.CorrectLevel.H
-            });
-
-            // رسم اللوجو في المنتصف وحفظ الصورة في الكاش
-            setTimeout(() => {
-                const canvas = qrContainer.querySelector('canvas');
-                if (canvas) {
-                    const ctx = canvas.getContext('2d');
-                    const logo = new Image();
-                    logo.onload = () => {
-                        const size = canvas.width * 0.24;
-                        const x = (canvas.width - size) / 2;
-                        const y = (canvas.height - size) / 2;
-                        const pad = 4;
-                        ctx.fillStyle = '#ffffff';
-                        ctx.fillRect(x - pad, y - pad, size + pad * 2, size + pad * 2);
-                        ctx.drawImage(logo, x, y, size, size);
-                        try {
-                            localStorage.setItem(QR_CACHE_KEY, JSON.stringify({
-                                url: targetUrl,
-                                dataUrl: canvas.toDataURL('image/png')
-                            }));
-                        } catch (_) { }
-                    };
-                    logo.src = 'logo.png';
-                }
-            }, 50);
-        } catch (err) {
-            console.error('QRCode.js error:', err);
-            qrContainer.innerHTML = `<img src="https://api.qrserver.com/v1/create-qr-code/?size=160x160&ecc=H&data=${encodeURIComponent(targetUrl)}" alt="QR Code" style="width:160px;height:160px;display:block;">`;
-        }
-    } else {
-        qrContainer.innerHTML = `<img src="https://api.qrserver.com/v1/create-qr-code/?size=160x160&ecc=H&data=${encodeURIComponent(targetUrl)}" alt="QR Code" style="width:160px;height:160px;display:block;">`;
+    const cachedDataUrl = getCachedQr(targetUrl);
+    if (cachedDataUrl) {
+        renderQrResult(qrContainer, targetUrl, cachedDataUrl, null);
+        return;
     }
 
-    modal.classList.add('active');
+    if (isGeneratingQr) return;
+    isGeneratingQr = true;
+    qrContainer.innerHTML = '<div class="qr-loading" aria-label="Loading QR"></div>';
+
+    // انتظار بسيط للسماح برسم نافذة المودال ثم التوليد بدقة عالية مع اللوجو مباشرةً
+    requestAnimationFrame(() => {
+        generateHighResQR(targetUrl, (dataUrl, canvas) => {
+            isGeneratingQr = false;
+            renderQrResult(qrContainer, targetUrl, dataUrl, canvas);
+        });
+    });
+};
+
+window.downloadQR = function () {
+    const strings = uiStrings[currentLang] || uiStrings.ar;
+    const targetUrl = window.location.href;
+
+    const triggerDownload = (dataUrl) => {
+        if (!dataUrl) {
+            showToast(strings.qrDownloadFailed, 'fa-times');
+            return;
+        }
+        const link = document.createElement('a');
+        link.href = dataUrl;
+        link.download = 'AG-Auditor-QR.png';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        showToast(strings.qrDownloaded, 'fa-download');
+    };
+
+    const cachedDataUrl = getCachedQr(targetUrl);
+    if (cachedDataUrl) {
+        triggerDownload(cachedDataUrl);
+        return;
+    }
+
+    generateHighResQR(targetUrl, (dataUrl) => {
+        triggerDownload(dataUrl);
+    });
 };
 
 window.closeQRModal = function (e) {

@@ -15,7 +15,7 @@
         href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Tajawal:wght@300;400;500;700;800&display=swap"
         rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-    <link rel="stylesheet" href="styles.css?v=3">
+    <link rel="stylesheet" href="styles.css?v=5">
 </head>
 
 <body class="is-loading">
@@ -168,14 +168,20 @@
                 <p id="qr-desc">امسح بواسطة الكاميرا للحصول على بيانات الاتصال فوراً</p>
             </div>
             <div class="qr-container" id="qr-container"></div>
-            <button type="button" class="modal-btn" id="qr-close-btn" onclick="closeQRModalDirect()">إغلاق</button>
+            <div class="modal-actions">
+                <button type="button" class="modal-btn modal-btn-primary" id="qr-download-btn" onclick="downloadQR()">
+                    <i class="fas fa-download"></i>
+                    <span id="qr-download-text">تحميل الQR</span>
+                </button>
+                <button type="button" class="modal-btn" id="qr-close-btn" onclick="closeQRModalDirect()">إغلاق</button>
+            </div>
         </div>
     </div>
 
     <div id="toast-container"></div>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-    <script src="script.js?v=4"></script>
+    <script src="script.js?v=5"></script>
 </body>
 
 </html>

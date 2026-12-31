@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ag-auditor-card-v4';
+const CACHE_NAME = 'ag-auditor-card-v5';
 const ASSETS = [
     './',
     './index.html',
