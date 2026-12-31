@@ -26,7 +26,7 @@ const uiStrings = {
         copiedAddress: 'تم نسخ الفروع',
         copiedLink: 'تم نسخ رابط الكارت',
         vcardSaved: 'تم تحميل جهة الاتصال (vCard)',
-        langToggleLabel: 'AR'
+        langToggleLabel: 'EN'
     },
     en: {
         call: 'Call',
