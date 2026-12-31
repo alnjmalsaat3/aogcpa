@@ -232,23 +232,31 @@ function splitFullName(fullName) {
 }
 
 function buildVCardPayload() {
-    const fullName = cardData.nameEn || 'Abdullah N. Eldaour';
+    const isEn = currentLang === 'en';
+    const charsetParam = isEn ? '' : ';CHARSET=UTF-8';
+
+    const fullName = isEn
+        ? (cardData.nameEn || 'Abdullah N. Eldaour')
+        : (cardData.nameAr || 'عبدالله نبيل الداعور');
     const { first, middle, last } = splitFullName(fullName);
-    const company = cardData.companyEn || 'AG auditor';
-    const title = cardData.titleEn || '';
-    const address = cardData.addressEn || '';
+    const company = isEn
+        ? (cardData.companyEn || 'AG auditor')
+        : (cardData.companyAr || 'ايه جي أوديتور - محاسبون ومراجعون قانونيون');
+    const title = isEn ? (cardData.titleEn || '') : (cardData.titleAr || '');
+    const address = isEn ? (cardData.addressEn || '') : (cardData.addressAr || '');
+    const country = isEn ? 'Saudi Arabia' : 'المملكة العربية السعودية';
 
     return [
         'BEGIN:VCARD',
         'VERSION:3.0',
-        `N:${escapeVCardValue(last)};${escapeVCardValue(first)};${escapeVCardValue(middle)};;`,
-        `FN:${escapeVCardValue(fullName)}`,
-        `ORG:${escapeVCardValue(company)}`,
-        title ? `TITLE:${escapeVCardValue(title)}` : '',
+        `N${charsetParam}:${escapeVCardValue(last)};${escapeVCardValue(first)};${escapeVCardValue(middle)};;`,
+        `FN${charsetParam}:${escapeVCardValue(fullName)}`,
+        `ORG${charsetParam}:${escapeVCardValue(company)}`,
+        title ? `TITLE${charsetParam}:${escapeVCardValue(title)}` : '',
         cardData.email ? `EMAIL;TYPE=PREF,INTERNET:${cardData.email.trim()}` : '',
         cardData.phone ? `TEL;TYPE=CELL,VOICE:${cardData.phone.replace(/\s+/g, '')}` : '',
         cardData.website ? `URL:https://${cardData.website.trim().replace(/^https?:\/\//i, '')}` : '',
-        address ? `ADR;TYPE=WORK:;;${escapeVCardValue(address)};;;Saudi Arabia` : '',
+        address ? `ADR;TYPE=WORK${charsetParam}:;;${escapeVCardValue(address)};;;${country}` : '',
         'END:VCARD'
     ].filter(Boolean).join('\r\n');
 }
