@@ -211,17 +211,44 @@ function init3DTilt() {
     });
 }
 
+function escapeVCardValue(value) {
+    return String(value || '')
+        .replace(/\\/g, '\\\\')
+        .replace(/\r?\n/g, '\\n')
+        .replace(/;/g, '\\;')
+        .replace(/,/g, '\\,');
+}
+
+function splitFullName(fullName) {
+    const parts = String(fullName || '').trim().split(/\s+/).filter(Boolean);
+    if (parts.length === 0) return { first: '', middle: '', last: '' };
+    if (parts.length === 1) return { first: parts[0], middle: '', last: '' };
+    if (parts.length === 2) return { first: parts[0], middle: '', last: parts[1] };
+    return {
+        first: parts[0],
+        middle: parts.slice(1, -1).join(' '),
+        last: parts[parts.length - 1]
+    };
+}
+
 function buildVCardPayload() {
+    const fullName = cardData.nameEn || 'Abdullah N. Eldaour';
+    const { first, middle, last } = splitFullName(fullName);
+    const company = cardData.companyEn || 'AG auditor';
+    const title = cardData.titleEn || '';
+    const address = cardData.addressEn || '';
+
     return [
         'BEGIN:VCARD',
         'VERSION:3.0',
-        `FN:${cardData.nameEn || 'Abdullah N. Eldaour'}`,
-        `ORG:${cardData.companyEn || 'AG auditor'}`,
-        `TITLE:${cardData.titleEn || ''}`,
-        cardData.email ? `EMAIL;TYPE=PREF,INTERNET:${cardData.email}` : '',
+        `N:${escapeVCardValue(last)};${escapeVCardValue(first)};${escapeVCardValue(middle)};;`,
+        `FN:${escapeVCardValue(fullName)}`,
+        `ORG:${escapeVCardValue(company)}`,
+        title ? `TITLE:${escapeVCardValue(title)}` : '',
+        cardData.email ? `EMAIL;TYPE=PREF,INTERNET:${cardData.email.trim()}` : '',
         cardData.phone ? `TEL;TYPE=CELL,VOICE:${cardData.phone.replace(/\s+/g, '')}` : '',
-        cardData.website ? `URL:https://${cardData.website.replace(/^https?:\/\//i, '')}` : '',
-        `ADR;TYPE=WORK:;;${cardData.addressEn || ''};;;Saudi Arabia`,
+        cardData.website ? `URL:https://${cardData.website.trim().replace(/^https?:\/\//i, '')}` : '',
+        address ? `ADR;TYPE=WORK:;;${escapeVCardValue(address)};;;Saudi Arabia` : '',
         'END:VCARD'
     ].filter(Boolean).join('\r\n');
 }
@@ -236,7 +263,7 @@ window.downloadVCard = function () {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
     showToast(strings.vcardSaved, 'fa-address-card');
 };
 
